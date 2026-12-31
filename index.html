@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberCafé Pro - Gestion Complète</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <meta name="theme-color" content="#0f172a">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --dark: #0f172a;
+            --slate: #334155;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --border: #cbd5e1;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--dark); padding-bottom: 75px; }
+
+        /* Écran PIN */
+        #pin-screen {
+            position: fixed; inset: 0; background: var(--dark); color: white;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; padding: 20px; text-align: center;
+        }
+        .pin-dots { display: flex; gap: 15px; margin: 20px 0; }
+        .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; }
+        .pin-dot.filled { background: var(--primary); border-color: var(--primary); }
+        .pin-pad { display: grid; grid-template-columns: repeat(3, 70px); gap: 12px; }
+        .pin-pad button {
+            height: 60px; font-size: 1.4rem; font-weight: bold; border-radius: 12px;
+            border: 1px solid #334155; background: #1e293b; color: white; cursor: pointer;
+        }
+        .pin-pad button:active { background: var(--primary); }
+
+        /* Header & Statut Réseau */
+        header {
+            background: var(--dark); color: white; padding: 12px 18px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+        }
+        header h1 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+        .net-badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; font-weight: 600; }
+        .online { background: #dcfce7; color: #166534; }
+        .offline { background: #ffedd5; color: #9a3412; }
+
+        /* Navigation Responsive */
+        nav {
+            display: flex; background: var(--card); border-top: 1px solid var(--border);
+            position: fixed; bottom: 0; width: 100%; z-index: 100;
+        }
+        nav button {
+            flex: 1; padding: 10px 4px; border: none; background: none;
+            font-size: 0.78rem; font-weight: 600; color: #64748b; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+        }
+        nav button.active { color: var(--primary); background: #eff6ff; border-top: 3px solid var(--primary); }
+
+        @media (min-width: 768px) {
+            body { padding-bottom: 20px; }
+            nav { position: static; border-top: none; border-bottom: 2px solid var(--border); }
+            nav button { flex-direction: row; justify-content: center; font-size: 0.9rem; padding: 14px; }
+            nav button.active { border-top: none; border-bottom: 3px solid var(--primary); }
+            .container { max-width: 1100px; margin: auto; }
+        }
+
+        .container { padding: 15px; }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* KPI & Cartes */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 18px; }
+        .card { background: var(--card); padding: 14px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; }
+        .card h3 { margin: 0 0 6px 0; font-size: 0.8rem; color: #64748b; text-transform: uppercase; }
+        .card .val { font-size: 1.3rem; font-weight: 800; color: var(--dark); }
+        .val.green { color: var(--success); }
+        .val.red { color: var(--danger); }
+        .val.orange { color: var(--primary); }
+        .product-actions { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+        .toast {
+            position: fixed; left: 50%; bottom: 88px; transform: translate(-50%, 20px);
+            background: var(--dark); color: white; padding: 11px 16px; border-radius: 999px;
+            box-shadow: 0 10px 30px rgba(15,23,42,.25); z-index: 10000;
+            opacity: 0; pointer-events: none; transition: .25s ease; max-width: calc(100% - 30px);
+            text-align: center;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+        .toast.success { background: var(--success); }
+        .toast.danger { background: var(--danger); }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        input:focus, select:focus, button:focus-visible {
+            outline: 3px solid rgba(37,99,235,.22); outline-offset: 2px;
+        }
+        @media (max-width: 767px) {
+            .list-item { align-items:flex-start; }
+            .product-actions { width:100%; justify-content:flex-start; }
+            .toast { bottom: 84px; }
+        }
+
+        /* Formulaires */
+        label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--slate); }
+        input, select {
+            width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 8px;
+            border: 1px solid var(--border); font-size: 0.95rem; background: white;
+        }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn {
+            width: 100%; padding: 12px; border-radius: 8px; border: none;
+            font-weight: 700; font-size: 0.95rem; cursor: pointer; background: var(--primary); color: white;
+        }
+        .btn:hover { background: var(--primary-dark); }
+        .btn-dark { background: var(--dark); }
+        .btn-green { background: var(--success); }
+        .btn-outline { background: white; color: var(--dark); border: 1px solid var(--border); }
+        .btn-sm { width: auto; padding: 6px 10px; font-size: 0.8rem; }
+
+        /* Listes */
+        .list-item {
+            background: white; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+            margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .border-red { border-left: 4px solid var(--danger); }
+        .border-green { border-left: 4px solid var(--success); }
+        .badge { font-size: 0.72rem; padding: 2px 7px; border-radius: 5px; background: #e2e8f0; font-weight: 600; }
+        .cart-panel { background: #eff6ff; border: 1px solid #bfdbfe; padding: 14px; border-radius: 10px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<!-- ÉCRAN DE VERROUILLAGE PIN -->
+<div id="pin-screen">
+    <h2>🔒 CyberCafé Pro</h2>
+    <p id="pin-msg">Entrez votre code PIN (défaut : 1234)</p>
+    <div class="pin-dots">
+        <div class="pin-dot" id="d0"></div>
+        <div class="pin-dot" id="d1"></div>
+        <div class="pin-dot" id="d2"></div>
+        <div class="pin-dot" id="d3"></div>
+    </div>
+    <div class="pin-pad">
+        <button onclick="pressPin('1')">1</button>
+        <button onclick="pressPin('2')">2</button>
+        <button onclick="pressPin('3')">3</button>
+        <button onclick="pressPin('4')">4</button>
+        <button onclick="pressPin('5')">5</button>
+        <button onclick="pressPin('6')">6</button>
+        <button onclick="pressPin('7')">7</button>
+        <button onclick="pressPin('8')">8</button>
+        <button onclick="pressPin('9')">9</button>
+        <button onclick="clearPin()" style="font-size:0.9rem;">Effacer</button>
+        <button onclick="pressPin('0')">0</button>
+        <button onclick="unlockNoPin()" style="font-size:0.8rem; color:#94a3b8;">Aide</button>
+    </div>
+</div>
+
+<!-- EN-TÊTE -->
+<header>
+    <h1>🖥️ CyberCafé Pro</h1>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span id="net-status" class="net-badge offline">Hors ligne</span>
+        <button onclick="lockApp()" aria-label="Verrouiller l'application" style="background:none; border:none; color:white; font-size:1.1rem; cursor:pointer;" title="Verrouiller">🔒</button>
+    </div>
+</header>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- NAVIGATION -->
+<nav>
+    <button class="active" onclick="nav('accueil', this)"><span>📊</span>Accueil</button>
+    <button onclick="nav('postes', this)"><span>🖥️</span>Postes</button>
+    <button onclick="nav('caisse', this)"><span>🛒</span>Caisse</button>
+    <button onclick="nav('stock', this)"><span>📦</span>Tarifs</button>
+    <button onclick="nav('credits', this)"><span>📒</span>Crédits</button>
+    <button onclick="nav('reglages', this)"><span>⚙️</span>Plus</button>
+</nav>
+
+<div class="container">
+
+    <!-- 1. ACCUEIL / TABLEAU DE BORD -->
+    <div id="accueil" class="section active">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0;">Tableau de bord</h2>
+            <select id="periode-filter" style="width:auto; margin:0; padding:6px 10px;" onchange="renderDashboard()">
+                <option value="jour">Aujourd'hui</option>
+                <option value="semaine">7 derniers jours</option>
+                <option value="mois">30 derniers jours</option>
+                <option value="tout">Tout l'historique</option>
+            </select>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="card">
+                <h3>Chiffre d'Affaires</h3>
+                <div class="val" id="kpi-ca">0 F</div>
+            </div>
+            <div class="card">
+                <h3>Bénéfice Brut</h3>
+                <div class="val green" id="kpi-brut">0 F</div>
+            </div>
+            <div class="card">
+                <h3>Dépenses du Cyber</h3>
+                <div class="val red" id="kpi-dep">0 F</div>
+            </div>
+            <div class="card">
+                <h3>Bénéfice Net Réel</h3>
+                <div class="val green" id="kpi-net">0 F</div>
+            </div>
+            <div class="card">
+                <h3>Crédits Dehors</h3>
+                <div class="val orange" id="kpi-cred">0 F</div>
+            </div>
+            <div class="card">
+                <h3>Valeur du Stock</h3>
+                <div class="val" id="kpi-stock">0 F</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>⚠️ Alertes Rupture de Stock</h3>
+            <div id="dash-alertes"></div>
+        </div>
+
+        <div class="card">
+            <h3>🧾 Dernières Ventes</h3>
+            <div id="dash-ventes"></div>
+        </div>
+    </div>
+
+    <div id="postes" class="section">
+        <h2>Postes informatiques</h2>
+        <p id="postes-resume"></p>
+        <div id="postes-liste" class="kpi-grid"></div>
+        <button class="btn btn-outline" onclick="ajouterPoste()">➕ Ajouter un poste</button>
+    </div>
+
+    <!-- 2. CAISSE COMPTOIR -->
+    <div id="caisse" class="section">
+        <h2>Caisse</h2>
+        <input type="text" id="search-caisse" placeholder="🔍 Chercher un article (ex: Impression, Internet, Clé USB)..." onkeyup="renderCaisse()">
+        <div id="caisse-liste" style="max-height: 260px; overflow-y: auto;"></div>
+
+        <div class="cart-panel">
+            <h3 style="margin-top:0;">🛒 Panier en cours</h3>
+            <div id="panier-zone">Panier vide.</div>
+            <hr style="border:none; border-top:1px solid #bfdbfe; margin:12px 0;">
+            <div style="display:flex; justify-content:space-between; font-size:1.2rem; font-weight:800; margin-bottom:10px;">
+                <span>Total :</span>
+                <span id="panier-total">0 F CFA</span>
+            </div>
+
+            <label>Mode de paiement</label>
+            <select id="pay-mode" onchange="toggleCreditClient()">
+                <option value="Espèces">💵 Espèces</option>
+                <option value="Mobile Money">📱 Mobile Money (Orange / Moov)</option>
+                <option value="Crédit">📝 Vente à Crédit</option>
+            </select>
+
+            <div id="credit-client-box" style="display:none; background:white; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid var(--border);">
+                <label>Client existant ou nouveau</label>
+                <select id="select-client-credit" onchange="fillClientCredit()">
+                    <option value="">-- Nouveau client --</option>
+                </select>
+                <input type="text" id="cred-nom" placeholder="Nom du client (obligatoire)">
+                <input type="tel" id="cred-tel" placeholder="Téléphone (ex: 76000000)">
+                <input type="number" id="cred-avance" placeholder="Avance payée aujourd'hui (F CFA) - optionnel">
+            </div>
+
+            <button class="btn" onclick="validerVente()">✅ Valider la vente</button>
+        </div>
+    </div>
+
+    <!-- 3. GESTION DES STOCKS -->
+    <div id="stock" class="section">
+        <h2>Services & Stock</h2>
+        <div class="card">
+            <h3 style="margin-top:0;">➕ Ajouter / Modifier un service ou article</h3>
+            <input type="hidden" id="edit-prod-id">
+            <div class="row-2">
+                <div>
+                    <label>Nom du service ou article *</label>
+                    <input type="text" id="p-nom" placeholder="Ex: Impression couleur">
+                </div>
+                <div>
+                    <label>Catégorie</label>
+                    <select id="p-cat"><option>Connexion Internet</option><option>Impression & Photocopie</option><option>Services bureautiques</option><option>Accessoires informatiques</option><option>Papeterie</option><option>Boissons & Snacks</option></select>
+                </div>
+            </div>
+            <div class="row-2">
+                <div>
+                    <label>Prix d'Achat (F CFA) *</label>
+                    <input type="number" id="p-achat" placeholder="Ex: 200">
+                </div>
+                <div>
+                    <label>Prix de Vente Détail (F CFA) *</label>
+                    <input type="number" id="p-vente" placeholder="Ex: 300">
+                </div>
+            </div>
+            <div class="row-2">
+                <div>
+                    <label>Quantité en stock *</label>
+                    <input type="number" step="0.01" id="p-qte" placeholder="Ex: 50 ou 12.5">
+                </div>
+                <div>
+                    <label>Unité de vente</label>
+                    <select id="p-unite"><option>Pièce</option><option>Heure</option><option>Forfait</option><option>Page</option><option>Service</option><option>Paquet</option></select>
+                </div>
+            </div>
+            <label>Seuil d'alerte rupture</label>
+            <input type="number" step="0.01" id="p-seuil" value="5">
+            <button class="btn btn-dark" onclick="saveProduit()">Enregistrer</button>
+        </div>
+
+        <input type="text" id="search-stock" placeholder="🔍 Filtrer les articles en stock..." onkeyup="renderStock()">
+        <div id="stock-liste"></div>
+    </div>
+
+    <!-- 4. CARNET DE CRÉDITS -->
+    <div id="credits" class="section">
+        <h2>Carnet de Crédits Clients</h2>
+        <div class="card" style="background:#eff6ff; border-color:#bfdbfe;">
+            <h3>Total des créances à recouvrer</h3>
+            <div class="val orange" id="total-creances-page">0 F CFA</div>
+        </div>
+        <div id="credits-liste"></div>
+    </div>
+
+    <!-- 5. DÉPENSES & RÉGLAGES / BACKUP -->
+    <div id="reglages" class="section">
+        <h2>Dépenses & Sauvegarde</h2>
+
+        <!-- Dépenses -->
+        <div class="card">
+            <h3>💸 Enregistrer une dépense du cyber</h3>
+            <input type="text" id="dep-motif" placeholder="Motif (ex: Abonnement Internet, Facture EDM, Encre, Papier)">
+            <input type="number" id="dep-montant" placeholder="Montant (F CFA)">
+            <button class="btn" onclick="ajouterDepense()">Ajouter la dépense</button>
+            <div id="depenses-liste" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- Sauvegarde Cloud En Ligne -->
+        <div class="card">
+            <h3>☁️ Sauvegarde en Ligne (Cloud Sync)</h3>
+            <p style="font-size:0.85rem; color:#475569; margin-top:0;">
+                Synchronisez vos données sur internet dès que vous avez du réseau pour les protéger ou les ouvrir sur un autre appareil.
+            </p>
+            <label>Votre Code Cyber (Identifiant unique secret)</label>
+            <input type="text" id="cloud-id" placeholder="Ex: cybercafe-bamako-2027">
+            <label>URL Serveur Sync (Firebase / API JSON)</label>
+            <input type="url" id="cloud-url" placeholder="https://votre-projet.firebaseio.com">
+            <div class="row-2">
+                <button class="btn btn-green" onclick="backupOnline()">⬆️ Sauvegarder en ligne</button>
+                <button class="btn btn-dark" onclick="restoreOnline()">⬇️ Restaurer depuis le Cloud</button>
+            </div>
+            <p id="cloud-msg" style="font-size:0.8rem; margin:8px 0 0 0; color:var(--slate);"></p>
+        </div>
+
+        <!-- Sauvegarde Locale Fichier -->
+        <div class="card">
+            <h3>💾 Sauvegarde Locale (Fichier téléphone / PC)</h3>
+            <div class="row-2">
+                <button class="btn btn-outline" onclick="exportJSON()">📤 Télécharger sauvegarde</button>
+                <button class="btn btn-outline" onclick="document.getElementById('import-file').click()">📥 Importer fichier</button>
+            </div>
+            <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importJSON(event)">
+        </div>
+
+        <!-- Sécurité PIN -->
+        <div class="card">
+            <h3>🔐 Sécurité Code PIN</h3>
+            <div class="row-2">
+                <input type="password" id="new-pin" maxlength="4" placeholder="Nouveau PIN (4 chiffres)">
+                <button class="btn btn-dark" onclick="changePin()">Modifier le PIN</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- ÉTAT DE L'APPLICATION ---
+    let db = JSON.parse(localStorage.getItem('cyberpro_db')) || {
+        pin: "1234",
+        cloudId: "",
+        cloudUrl: "",
+        produits: [],
+        ventes: [],
+        clients: [],
+        depenses: []
+    };
+
+    const catalogueInitial = [
+        ["Internet - 1 heure", "Connexion Internet", 100, 300, 0, "Heure", 0],
+        ["Internet - 30 minutes", "Connexion Internet", 50, 200, 0, "Forfait", 0],
+        ["Forfait 3 heures", "Connexion Internet", 300, 750, 0, "Forfait", 0],
+        ["Forfait journée", "Connexion Internet", 700, 2000, 0, "Forfait", 0],
+        ["Forfait Wi-Fi 1 heure", "Connexion Internet", 75, 250, 0, "Forfait", 0],
+        ["Impression noir & blanc", "Impression & Photocopie", 20, 50, 0, "Page", 0],
+        ["Impression couleur", "Impression & Photocopie", 75, 200, 0, "Page", 0],
+        ["Photocopie A4", "Impression & Photocopie", 10, 25, 0, "Page", 0],
+        ["Photocopie A3", "Impression & Photocopie", 25, 100, 0, "Page", 0],
+        ["Scan de document", "Impression & Photocopie", 0, 100, 0, "Page", 0],
+        ["Impression photo A4", "Impression & Photocopie", 150, 500, 0, "Page", 0],
+        ["Saisie d'une page", "Services bureautiques", 0, 250, 0, "Service", 0],
+        ["Rédaction de CV", "Services bureautiques", 0, 1500, 0, "Service", 0],
+        ["Lettre administrative", "Services bureautiques", 0, 1000, 0, "Service", 0],
+        ["Envoi d'e-mail / pièce jointe", "Services bureautiques", 0, 200, 0, "Service", 0],
+        ["Inscription ou dossier en ligne", "Services bureautiques", 0, 1000, 0, "Service", 0],
+        ["Plastification A4", "Services bureautiques", 100, 300, 0, "Service", 0],
+        ["Reliure de document", "Services bureautiques", 300, 750, 0, "Service", 0],
+        ["Gravure CD / DVD", "Services bureautiques", 200, 500, 0, "Service", 0],
+        ["Installation de logiciel", "Services bureautiques", 0, 2000, 0, "Service", 0],
+        ["Photo d'identité (4)", "Services bureautiques", 300, 1000, 0, "Service", 0],
+        ["Clé USB 16 Go", "Accessoires informatiques", 2500, 4000, 15, "Pièce", 4],
+        ["Clé USB 32 Go", "Accessoires informatiques", 3500, 5500, 15, "Pièce", 4],
+        ["Carte mémoire 16 Go", "Accessoires informatiques", 2000, 3500, 15, "Pièce", 4],
+        ["Écouteurs", "Accessoires informatiques", 750, 1500, 15, "Pièce", 4],
+        ["Souris USB", "Accessoires informatiques", 1500, 2500, 15, "Pièce", 4],
+        ["Câble de charge USB", "Accessoires informatiques", 500, 1000, 15, "Pièce", 4],
+        ["CD / DVD vierge", "Accessoires informatiques", 150, 300, 15, "Pièce", 4],
+        ["Enveloppe A4", "Papeterie", 50, 100, 50, "Pièce", 10],
+        ["Chemise cartonnée", "Papeterie", 75, 150, 50, "Pièce", 10],
+        ["Stylo", "Papeterie", 75, 150, 50, "Pièce", 10],
+        ["Cahier", "Papeterie", 250, 400, 50, "Pièce", 10],
+        ["Eau minérale 0,5 L", "Boissons & Snacks", 150, 250, 24, "Pièce", 6],
+        ["Jus / Soda", "Boissons & Snacks", 300, 500, 24, "Pièce", 6],
+        ["Biscuits", "Boissons & Snacks", 100, 200, 24, "Pièce", 6],
+        ["Café / Thé", "Boissons & Snacks", 100, 250, 24, "Pièce", 6]
+    ];
+
+    db.produits = Array.isArray(db.produits) ? db.produits : [];
+    const nomsExistants = new Set(db.produits.map(p => p.nom.trim().toLowerCase()));
+    catalogueInitial.forEach((item, index) => {
+        const [nom, cat, achat, vente, qte, unite, seuil] = item;
+        if (!nomsExistants.has(nom.trim().toLowerCase())) {
+            db.produits.push({ id: 1000 + index, nom, cat, achat, vente, qte, unite, seuil });
+            nomsExistants.add(nom.trim().toLowerCase());
+        }
+    });
+    localStorage.setItem('cyberpro_db', JSON.stringify(db));
+    db.ventes = Array.isArray(db.ventes) ? db.ventes : [];
+    db.clients = Array.isArray(db.clients) ? db.clients : [];
+    db.depenses = Array.isArray(db.depenses) ? db.depenses : [];
+    db.pin = /^\d{4}$/.test(db.pin) ? db.pin : "1234";
+
+    let panier = [];
+    let enteredPin = "";
+    let toastTimer;
+
+    function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+        })[char]);
+    }
+
+    function showToast(message, type = "") {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.className = "toast show " + type;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.className = "toast", 2600);
+    }
+
+    function saveDB() {
+        localStorage.setItem('cyberpro_db', JSON.stringify(db));
+        refreshUI();
+        autoSyncIfOnline();
+    }
+
+    // --- GESTION DU CODE PIN ---
+    function pressPin(num) {
+        if (enteredPin.length < 4) {
+            enteredPin += num;
+            updatePinDots();
+            if (enteredPin.length === 4) {
+                if (enteredPin === db.pin) {
+                    document.getElementById('pin-screen').style.display = 'none';
+                    enteredPin = "";
+                    updatePinDots();
+                } else {
+                    document.getElementById('pin-msg').innerText = "❌ Code PIN incorrect";
+                    setTimeout(() => { enteredPin = ""; updatePinDots(); }, 500);
+                }
+            }
+        }
+    }
+    function clearPin() { enteredPin = ""; updatePinDots(); }
+    function updatePinDots() {
+        for (let i = 0; i < 4; i++) {
+            document.getElementById('d' + i).classList.toggle('filled', i < enteredPin.length);
+        }
+    }
+    function lockApp() {
+        enteredPin = "";
+        updatePinDots();
+        document.getElementById('pin-msg').innerText = "Entrez votre code PIN";
+        document.getElementById('pin-screen').style.display = 'flex';
+    }
+    function unlockNoPin() {
+        alert("Le code PIN par défaut est 1234. Vous pouvez le modifier dans l'onglet Plus > Sécurité Code PIN.");
+    }
+    function changePin() {
+        const np = document.getElementById('new-pin').value.trim();
+        if (!/^\d{4}$/.test(np)) return alert("Le code PIN doit contenir exactement 4 chiffres.");
+        db.pin = np;
+        document.getElementById('new-pin').value = "";
+        saveDB();
+        alert("✅ Code PIN mis à jour !");
+    }
+
+    // --- STATUT RÉSEAU ---
+    function updateOnlineStatus() {
+        const badge = document.getElementById('net-status');
+        if (navigator.onLine) {
+            badge.innerText = "En ligne";
+            badge.className = "net-badge online";
+        } else {
+            badge.innerText = "Hors ligne";
+            badge.className = "net-badge offline";
+        }
+    }
+    window.addEventListener('online', () => { updateOnlineStatus(); autoSyncIfOnline(); });
+    window.addEventListener('offline', updateOnlineStatus);
+
+    // --- NAVIGATION ---
+    function nav(id, btn) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+        refreshUI();
+    }
+
+    // --- SERVICES (sans stock) ---
+    const CATS_SERVICES = ["Connexion Internet", "Impression & Photocopie", "Services bureautiques"];
+    const estService = p => CATS_SERVICES.includes(p.cat);
+
+    // --- POSTES ---
+    function getPostes() {
+        if (!Array.isArray(db.postes)) db.postes = [1,2,3,4,5,6].map(id => ({ id, debut: null, fin: null, duree: 0 }));
+        return db.postes;
+    }
+    function prixSession(p) {
+        const t = db.produits.find(x => x.id === 1000) || db.produits.find(x => x.cat === "Connexion Internet" && x.unite === "Heure");
+        const min = Math.max(1, Math.ceil(((p.fin || Date.now()) - p.debut) / 60000));
+        return { min, montant: Math.ceil(min * (t ? t.vente : 300) / 60 / 25) * 25, achat: Math.round(min * (t ? t.achat : 0) / 60) };
+    }
+    function demarrerPoste(id) {
+        const v = prompt("Durée prévue en minutes (0 = temps libre) :", "0");
+        if (v === null) return;
+        Object.assign(getPostes().find(p => p.id === id), { debut: Date.now(), fin: null, duree: Math.max(0, parseInt(v) || 0) });
+        saveDB();
+    }
+    function arreterPoste(id) {
+        getPostes().find(p => p.id === id).fin = Date.now();
+        saveDB();
+    }
+    function encaisserPoste(id) {
+        const s = prixSession(getPostes().find(p => p.id === id));
+        if (!panier.some(i => i.id === -id)) panier.push({ id: -id, nom: `Poste ${id} - ${s.min} min`, achat: s.achat, vente: s.montant, unite: "Session", qte: 1 });
+        renderPanier();
+        nav('caisse', document.querySelector("nav button[onclick*=caisse]"));
+    }
+    function ajouterPoste() {
+        const l = getPostes();
+        l.push({ id: l.length ? Math.max(...l.map(p => p.id)) + 1 : 1, debut: null, fin: null, duree: 0 });
+        saveDB();
+    }
+    function renderPostes() {
+        const l = getPostes();
+        document.getElementById('postes-resume').innerText = `${l.filter(p => !p.debut).length} libre(s) sur ${l.length}`;
+        document.getElementById('postes-liste').innerHTML = l.map(p => {
+            const head = `<h3>Poste ${p.id}</h3>`;
+            if (!p.debut) return `<div class="card border-green">${head}<div class="val green">Libre</div><button class="btn btn-sm" onclick="demarrerPoste(${p.id})">▶ Démarrer</button></div>`;
+            const s = prixSession(p), depasse = p.duree && s.min >= p.duree;
+            return `<div class="card border-red">${head}<div class="val ${depasse ? 'red' : 'orange'}">${s.min} min${p.duree ? ' / ' + p.duree : ''}</div>
+                <p>${s.montant.toLocaleString()} F${depasse ? ' • ⏰ Temps écoulé' : ''}</p>
+                <button class="btn btn-sm" onclick="${p.fin ? 'encaisserPoste' : 'arreterPoste'}(${p.id})">${p.fin ? '💰 Encaisser' : '⏹ Arrêter'}</button></div>`;
+        }).join('');
+    }
+    setInterval(renderPostes, 15000);
+
+    // --- STOCK ---
+    function saveProduit() {
+        const id = document.getElementById('edit-prod-id').value;
+        const nom = document.getElementById('p-nom').value.trim();
+        const cat = document.getElementById('p-cat').value;
+        const achat = parseFloat(document.getElementById('p-achat').value) || 0;
+        const vente = parseFloat(document.getElementById('p-vente').value);
+        const qte = CATS_SERVICES.includes(cat) ? 0 : parseFloat(document.getElementById('p-qte').value);
+        const unite = document.getElementById('p-unite').value;
+        const seuil = parseFloat(document.getElementById('p-seuil').value) || 5;
+
+        if (!nom) return showToast("Saisissez le nom de l'article.", "danger");
+        if (!Number.isFinite(vente) || vente < 0) return showToast("Prix de vente invalide.", "danger");
+        if (!Number.isFinite(qte) || qte < 0) return showToast("Quantité invalide.", "danger");
+        if (!Number.isFinite(achat) || achat < 0) return showToast("Prix d'achat invalide.", "danger");
+        if (vente < achat) {
+            if (!confirm("Le prix de vente est inférieur au prix d'achat. Continuer quand même ?")) return;
+        }
+
+        if (id) {
+            const idx = db.produits.findIndex(p => p.id == id);
+            if (idx >= 0) db.produits[idx] = { id: Number(id), nom, cat, achat, vente, qte, unite, seuil };
+        } else {
+            db.produits.push({ id: Date.now(), nom, cat, achat, vente, qte, unite, seuil });
+        }
+
+        resetProduitForm();
+        saveDB();
+        showToast("Article enregistré.", "success");
+    }
+
+    function resetProduitForm() {
+        document.getElementById('edit-prod-id').value = "";
+        document.getElementById('p-nom').value = "";
+        document.getElementById('p-achat').value = "";
+        document.getElementById('p-vente').value = "";
+        document.getElementById('p-qte').value = "";
+        document.getElementById('p-seuil').value = "5";
+    }
+
+    function editProduit(id) {
+        const p = db.produits.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('edit-prod-id').value = p.id;
+        document.getElementById('p-nom').value = p.nom;
+        document.getElementById('p-cat').value = p.cat;
+        document.getElementById('p-achat').value = p.achat;
+        document.getElementById('p-vente').value = p.vente;
+        document.getElementById('p-qte').value = p.qte;
+        document.getElementById('p-unite').value = p.unite;
+        document.getElementById('p-seuil').value = p.seuil;
+        document.getElementById('p-nom').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('p-nom').focus();
+    }
+
+    function deleteProduit(id) {
+        const p = db.produits.find(x => x.id === id);
+        if (!p || !confirm(`Supprimer « ${p.nom} » du stock ?`)) return;
+        db.produits = db.produits.filter(x => x.id !== id);
+        saveDB();
+        showToast("Article supprimé.", "success");
+    }
+
+    function addStockQuick(id) {
+        const val = prompt("Quantité reçue à ajouter au stock (ex: 10 ou 2.5) :");
+        if (val !== null) {
+            const p = db.produits.find(x => x.id === id);
+            const amount = parseFloat(val);
+            if (!p || !Number.isFinite(amount) || amount <= 0) return showToast("Quantité invalide.", "danger");
+            p.qte = Number((p.qte + amount).toFixed(2));
+            saveDB();
+            showToast("Stock réapprovisionné.", "success");
+        }
+    }
+
+    function renderStock() {
+        const q = document.getElementById('search-stock').value.toLowerCase();
+        const list = db.produits.filter(p => p.nom.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
+        document.getElementById('stock-liste').innerHTML = list.map(p => `
+            <div class="list-item ${!estService(p) && p.qte <= p.seuil ? 'border-red' : 'border-green'}">
+                <div>
+                    <strong>${escapeHtml(p.nom)}</strong> <span class="badge">${escapeHtml(p.cat)}</span><br>
+                    <small>Vente : <strong>${p.vente.toLocaleString()} F/${p.unite}</strong> • Marge : ${(p.vente - p.achat).toLocaleString()} F</small><br>
+                    <small>${estService(p) ? 'Service (sans stock)' : `Stock : <strong>${p.qte} ${p.unite}(s)</strong> (Seuil: ${p.seuil})`}</small>
+                </div>
+                <div class="product-actions">
+                    ${estService(p) ? '' : `<button class="btn btn-dark btn-sm" onclick="addStockQuick(${p.id})">+ Stock</button>`}
+                    <button class="btn btn-outline btn-sm" onclick="editProduit(${p.id})">Modifier</button>
+                    <button class="btn btn-sm" style="background:var(--danger)" onclick="deleteProduit(${p.id})">Supprimer</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // --- CAISSE & PANIER ---
+    function renderCaisse() {
+        const q = document.getElementById('search-caisse').value.toLowerCase();
+        const list = db.produits.filter(p => p.nom.toLowerCase().includes(q));
+        document.getElementById('caisse-liste').innerHTML = list.map(p => `
+            <div class="list-item">
+                <div>
+                    <strong>${escapeHtml(p.nom)}</strong><br>
+                    <small>${p.vente.toLocaleString()} F / ${p.unite} ${estService(p) ? '' : '• Dispo : ' + p.qte}</small>
+                </div>
+                <button class="btn btn-sm" onclick="addPanier(${p.id})" ${!estService(p) && p.qte <= 0 ? 'disabled' : ''}>+ Ajouter</button>
+            </div>
+        `).join('');
+    }
+
+    function addPanier(id) {
+        const p = db.produits.find(x => x.id === id);
+        if (!estService(p) && p.qte <= 0) return alert("Rupture de stock !");
+        let qteStr = prompt(`Quantité en ${p.unite}(s) (ex: 1, 0.5, 2.5) :`, "1");
+        let qte = parseFloat(qteStr);
+        if (isNaN(qte) || qte <= 0) return;
+        if (!estService(p) && qte > p.qte) return alert(`Stock insuffisant (Disponible : ${p.qte} ${p.unite})`);
+
+        const ex = panier.find(item => item.id === id);
+        if (ex) {
+            if (!estService(p) && ex.qte + qte > p.qte) return alert("Stock total dépassé !");
+            ex.qte = Number((ex.qte + qte).toFixed(2));
+        } else {
+            panier.push({ id: p.id, nom: p.nom, achat: p.achat, vente: p.vente, unite: p.unite, qte });
+        }
+        renderPanier();
+    }
+
+    function removePanier(id) {
+        panier = panier.filter(x => x.id !== id);
+        renderPanier();
+    }
+
+    function renderPanier() {
+        const zone = document.getElementById('panier-zone');
+        if (!panier.length) {
+            zone.innerHTML = "Panier vide.";
+            document.getElementById('panier-total').innerText = "0 F CFA";
+            return;
+        }
+        let total = 0;
+        zone.innerHTML = panier.map(i => {
+            const sub = Math.round(i.vente * i.qte);
+            total += sub;
+            return `<div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.9rem;">
+                <span>${escapeHtml(i.nom)} (${i.qte} ${escapeHtml(i.unite)})</span>
+                <span><strong>${sub.toLocaleString()} F</strong> <button onclick="removePanier(${i.id})" style="border:none;background:none;color:red;cursor:pointer;">✖</button></span>
+            </div>`;
+        }).join('');
+        document.getElementById('panier-total').innerText = total.toLocaleString() + " F CFA";
+    }
+
+    function toggleCreditClient() {
+        const isCred = document.getElementById('pay-mode').value === "Crédit";
+        document.getElementById('credit-client-box').style.display = isCred ? 'block' : 'none';
+        if (isCred) {
+            const sel = document.getElementById('select-client-credit');
+            sel.innerHTML = '<option value="">-- Nouveau client --</option>' +
+                db.clients.map(c => `<option value="${c.id}">${escapeHtml(c.nom)} (${escapeHtml(c.tel || '')})</option>`).join('');
+        }
+    }
+
+    function fillClientCredit() {
+        const cid = document.getElementById('select-client-credit').value;
+        const c = db.clients.find(x => x.id == cid);
+        document.getElementById('cred-nom').value = c ? c.nom : "";
+        document.getElementById('cred-tel').value = c ? c.tel : "";
+    }
+
+    function validerVente() {
+        if (!panier.length) return alert("Ajoutez au moins un article au panier.");
+        const mode = document.getElementById('pay-mode').value;
+        let total = 0;
+        let benefice = 0;
+
+        panier.forEach(i => {
+            total += Math.round(i.vente * i.qte);
+            benefice += Math.round((i.vente - i.achat) * i.qte);
+        });
+
+        let clientNom = "Client de passage";
+        if (mode === "Crédit") {
+            const nom = document.getElementById('cred-nom').value.trim();
+            const tel = document.getElementById('cred-tel').value.trim();
+            const avance = parseFloat(document.getElementById('cred-avance').value) || 0;
+            if (!nom) return alert("Veuillez saisir le nom du client pour une vente à crédit.");
+            if (!Number.isFinite(avance) || avance < 0) return alert("L'avance doit être un montant positif.");
+            if (avance > total) return alert("L'avance ne peut pas dépasser le montant total de la vente.");
+            const reste = total - avance;
+            clientNom = nom;
+
+            let client = db.clients.find(c => c.nom.toLowerCase() === nom.toLowerCase());
+            if (!client) {
+                client = { id: Date.now(), nom, tel, dette: 0, historique: [] };
+                db.clients.push(client);
+            }
+            if (tel) client.tel = tel;
+            client.dette += reste;
+            client.historique.unshift({
+                date: new Date().toLocaleDateString('fr-FR'),
+                type: "Achat à crédit",
+                montant: total,
+                avance: avance,
+                reste: reste
+            });
+        }
+
+        // Déduction du stock
+        panier.forEach(i => {
+            const p = db.produits.find(x => x.id === i.id);
+            if (p && !estService(p)) p.qte = Number((p.qte - i.qte).toFixed(2));
+            const poste = getPostes().find(x => x.id === -i.id);
+            if (poste) Object.assign(poste, { debut: null, fin: null, duree: 0 });
+        });
+
+        const venteObj = {
+            id: Date.now(),
+            timestamp: Date.now(),
+            date: new Date().toLocaleDateString('fr-FR'),
+            heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            articles: [...panier],
+            total,
+            benefice,
+            mode,
+            client: clientNom
+        };
+        db.ventes.unshift(venteObj);
+
+        panier = [];
+        renderPanier();
+        document.getElementById('pay-mode').value = "Espèces";
+        toggleCreditClient();
+        saveDB();
+        showToast("Vente enregistrée.", "success");
+    }
+
+    // --- CRÉDITS CLIENTS ---
+    function rembourserCredit(clientId) {
+        const c = db.clients.find(x => x.id === clientId);
+        const val = prompt(`Remboursement pour ${c.nom} (Dette actuelle : ${c.dette.toLocaleString()} F CFA) :`);
+        const montant = parseFloat(val);
+        if (!isNaN(montant) && montant > 0) {
+            if (montant > c.dette) return showToast("Le remboursement dépasse la dette.", "danger");
+            c.dette = Math.max(0, c.dette - montant);
+            c.historique.unshift({
+                date: new Date().toLocaleDateString('fr-FR'),
+                type: "Remboursement",
+                montant: montant
+            });
+            saveDB();
+            alert("✅ Paiement enregistré !");
+        }
+    }
+
+    function renderCredits() {
+        const totalDehors = db.clients.reduce((acc, c) => acc + c.dette, 0);
+        document.getElementById('total-creances-page').innerText = totalDehors.toLocaleString() + " F CFA";
+
+        document.getElementById('credits-liste').innerHTML = db.clients.length ? db.clients.map(c => `
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <strong>${escapeHtml(c.nom)}</strong> <small>(${escapeHtml(c.tel || 'Sans numéro')})</small><br>
+                        <span style="color:${c.dette > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:800;">
+                            Reste à payer : ${c.dette.toLocaleString()} F CFA
+                        </span>
+                    </div>
+                    ${c.dette > 0 ? `<button class="btn btn-green btn-sm" onclick="rembourserCredit(${c.id})">Encaisser</button>` : '<span class="badge">Soldé</span>'}
+                </div>
+            </div>
+        `).join('') : '<p>Aucun client à crédit enregistré.</p>';
+    }
+
+    // --- DÉPENSES ---
+    function ajouterDepense() {
+        const motif = document.getElementById('dep-motif').value.trim();
+        const montant = parseFloat(document.getElementById('dep-montant').value);
+        if (!motif || isNaN(montant) || montant <= 0) return alert("Remplissez le motif et le montant.");
+        db.depenses.unshift({
+            id: Date.now(),
+            timestamp: Date.now(),
+            date: new Date().toLocaleDateString('fr-FR'),
+            motif,
+            montant
+        });
+        document.getElementById('dep-motif').value = "";
+        document.getElementById('dep-montant').value = "";
+        saveDB();
+    }
+
+    function renderDepenses() {
+        document.getElementById('depenses-liste').innerHTML = db.depenses.slice(0, 10).map(d => `
+            <div class="list-item">
+                <span>${escapeHtml(d.date)} - <strong>${escapeHtml(d.motif)}</strong></span>
+                <span style="color:var(--danger); font-weight:bold;">-${d.montant.toLocaleString()} F</span>
+            </div>
+        `).join('');
+    }
+
+    // --- TABLEAU DE BORD ---
+    function renderDashboard() {
+        const per = document.getElementById('periode-filter').value;
+        const now = Date.now();
+        const todayStr = new Date().toLocaleDateString('fr-FR');
+
+        const filterFn = (item) => {
+            if (per === 'tout') return true;
+            if (per === 'jour') return item.date === todayStr;
+            const days = per === 'semaine' ? 7 : 30;
+            return (now - item.timestamp) <= days * 86400000;
+        };
+
+        const ventesFiltrees = db.ventes.filter(filterFn);
+        const depFiltrees = db.depenses.filter(filterFn);
+
+        const ca = ventesFiltrees.reduce((a, v) => a + v.total, 0);
+        const brut = ventesFiltrees.reduce((a, v) => a + v.benefice, 0);
+        const dep = depFiltrees.reduce((a, d) => a + d.montant, 0);
+        const net = brut - dep;
+        const credTotal = db.clients.reduce((a, c) => a + c.dette, 0);
+        const stockVal = db.produits.reduce((a, p) => a + (p.achat * p.qte), 0);
+
+        document.getElementById('kpi-ca').innerText = ca.toLocaleString() + " F";
+        document.getElementById('kpi-brut').innerText = brut.toLocaleString() + " F";
+        document.getElementById('kpi-dep').innerText = dep.toLocaleString() + " F";
+        document.getElementById('kpi-net').innerText = net.toLocaleString() + " F";
+        document.getElementById('kpi-cred').innerText = credTotal.toLocaleString() + " F";
+        document.getElementById('kpi-stock').innerText = stockVal.toLocaleString() + " F";
+
+        const alertes = db.produits.filter(p => !estService(p) && p.qte <= p.seuil);
+        document.getElementById('dash-alertes').innerHTML = alertes.length ? alertes.map(p => `
+            <div class="list-item border-red">
+                <span><strong>${escapeHtml(p.nom)}</strong> : ${p.qte} ${escapeHtml(p.unite)}(s) restant(s)</span>
+                <button class="btn btn-sm" onclick="addStockQuick(${p.id})">+ Réappro</button>
+            </div>
+        `).join('') : '<small style="color:var(--success)">✅ Aucun article en rupture.</small>';
+
+        document.getElementById('dash-ventes').innerHTML = ventesFiltrees.slice(0, 5).map(v => `
+            <div class="list-item">
+                <div>
+                    <strong>${escapeHtml(v.date)} (${escapeHtml(v.heure)})</strong> - ${escapeHtml(v.client)} <span class="badge">${escapeHtml(v.mode)}</span><br>
+                    <small>${v.articles.map(a => `${a.qte}x ${escapeHtml(a.nom)}`).join(', ')}</small>
+                </div>
+                <strong>${v.total.toLocaleString()} F</strong>
+            </div>
+        `).join('') || '<small>Aucune vente sur cette période.</small>';
+    }
+
+    // --- SAUVEGARDE HYBRIDE (CLOUD + LOCAL) ---
+    async function backupOnline() {
+        const cid = document.getElementById('cloud-id').value.trim();
+        const curl = document.getElementById('cloud-url').value.trim().replace(/\/$/, "");
+        if (!cid || !curl) return alert("Veuillez renseigner votre Code Cyber et l'URL de votre base Cloud.");
+        if (!navigator.onLine) return alert("⚠️ Vous êtes hors ligne. Connectez-vous à internet pour sauvegarder.");
+
+        db.cloudId = cid;
+        db.cloudUrl = curl;
+        localStorage.setItem('cyberpro_db', JSON.stringify(db));
+
+        const msg = document.getElementById('cloud-msg');
+        msg.innerText = "⏳ Sauvegarde en cours...";
+        try {
+            const res = await fetch(`${curl}/backups/${encodeURIComponent(cid)}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ updatedAt: new Date().toISOString(), data: db })
+            });
+            if (!res.ok) throw new Error();
+            msg.innerText = "✅ Sauvegarde en ligne réussie le " + new Date().toLocaleString('fr-FR');
+        } catch (e) {
+            msg.innerText = "❌ Échec de connexion au serveur Cloud. Vérifiez l'URL.";
+        }
+    }
+
+    async function restoreOnline() {
+        const cid = document.getElementById('cloud-id').value.trim();
+        const curl = document.getElementById('cloud-url').value.trim().replace(/\/$/, "");
+        if (!cid || !curl) return alert("Renseignez votre Code Cyber et l'URL Cloud.");
+        if (!navigator.onLine) return alert("⚠️ Connexion internet requise.");
+
+        try {
+            const res = await fetch(`${curl}/backups/${encodeURIComponent(cid)}.json`);
+            const json = await res.json();
+            if (json && json.data) {
+                db = json.data;
+                localStorage.setItem('cyberpro_db', JSON.stringify(db));
+                refreshUI();
+                alert("✅ Données restaurées depuis le Cloud !");
+            } else {
+                alert("Aucune sauvegarde trouvée pour ce Code Cyber.");
+            }
+        } catch (e) {
+            alert("❌ Erreur lors de la récupération des données.");
+        }
+    }
+
+    function autoSyncIfOnline() {
+        if (navigator.onLine && db.cloudId && db.cloudUrl) {
+            fetch(`${db.cloudUrl}/backups/${encodeURIComponent(db.cloudId)}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ updatedAt: new Date().toISOString(), data: db })
+            }).catch(() => {});
+        }
+    }
+
+    function exportJSON() {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `sauvegarde-cybercafe-${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+    }
+
+    function importJSON(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                db = JSON.parse(ev.target.result);
+                saveDB();
+                alert("✅ Sauvegarde locale restaurée avec succès !");
+            } catch {
+                alert("❌ Fichier invalide.");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function refreshUI() {
+        document.getElementById('cloud-id').value = db.cloudId || "";
+        document.getElementById('cloud-url').value = db.cloudUrl || "";
+        renderPostes();
+        renderDashboard();
+        renderCaisse();
+        renderStock();
+        renderCredits();
+        renderDepenses();
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    updateOnlineStatus();
+    refreshUI();
+</script>
+</body>
+</html>
